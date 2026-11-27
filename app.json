@@ -112,6 +112,9 @@
   },
   "contributing": {
     "donate": {
+      "githubSponsors": {
+        "username": "shaarkys"
+      },
       "paypal": {
         "username": "bkubesa"
       }
@@ -180,6 +183,23 @@
         "nl": "%"
       },
       "decimals": 0,
+      "insights": true,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "p410m_daily_energy": {
+      "type": "number",
+      "title": {
+        "en": "Energy today",
+        "nl": "Energie vandaag"
+      },
+      "units": {
+        "en": "kWh",
+        "nl": "kWh"
+      },
+      "decimals": 4,
+      "min": 0,
       "insights": true,
       "getable": true,
       "setable": false,
@@ -1694,6 +1714,81 @@
                 "en": "Enable this option if your TP-Link uses a dynamic IP address. The app will then attempt to re-discover the device when it becomes unreachable.",
                 "nl": "Zet deze optie aan als de TP-Link een dynamisch toegewezen IP adres gebruikt. De app zal dan pogen het apparaat opnieuw te vinden zodra het onbereikbaar wordt."
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p410m",
+      "name": {
+        "en": "Tapo P410M",
+        "nl": "Tapo P410M"
+      },
+      "icon": "{{driverAssetsPath}}/icon.svg",
+      "images": {
+        "large": "drivers/p410m/assets/images/large.jpg",
+        "small": "drivers/p410m/assets/images/small.jpg"
+      },
+      "class": "socket",
+      "platforms": ["local"],
+      "connectivity": ["lan"],
+      "capabilities": [
+        "onoff",
+        "measure_power",
+        "p410m_daily_energy.imported",
+        "p410m_daily_energy.exported"
+      ],
+      "capabilitiesOptions": {
+        "p410m_daily_energy.imported": {
+          "title": {
+            "en": "Consumed today",
+            "nl": "Vandaag verbruikt"
+          }
+        },
+        "p410m_daily_energy.exported": {
+          "title": {
+            "en": "Generated today",
+            "nl": "Vandaag opgewekt"
+          }
+        }
+      },
+      "pair": [{ "id": "start" }],
+      "settings": [
+        {
+          "id": "settingIPAddress",
+          "type": "text",
+          "value": "0.0.0.0",
+          "label": { "en": "IP address", "nl": "IP-adres" }
+        },
+        {
+          "id": "dynamicIp",
+          "type": "checkbox",
+          "value": false,
+          "label": { "en": "Rediscover changed IP address", "nl": "Gewijzigd IP-adres opnieuw zoeken" }
+        },
+        {
+          "id": "pollingInterval",
+          "type": "number",
+          "value": 10,
+          "attr": { "min": 2, "max": 60, "step": 1 },
+          "label": { "en": "Polling interval (seconds)", "nl": "Pollinginterval (seconden)" }
+        },
+        {
+          "type": "group",
+          "label": { "en": "TP-Link account override", "nl": "Afwijkend TP-Link-account" },
+          "children": [
+            {
+              "id": "deviceUsername",
+              "type": "text",
+              "value": "",
+              "label": { "en": "TP-Link account email", "nl": "E-mailadres van TP-Link-account" }
+            },
+            {
+              "id": "devicePassword",
+              "type": "password",
+              "value": "",
+              "label": { "en": "TP-Link account password", "nl": "Wachtwoord van TP-Link-account" }
             }
           ]
         }

@@ -1,6 +1,11 @@
 {
   "flowErrors": { "invalidBrightness": "Helderheid moet een getal tussen 0 en 100 zijn." },
   "ks240": { "fanSpeed": "Ventilatorstand" },
+  "p410m": {
+    "setup": "Stel de stekker in via Tapo en schakel compatibiliteit met derden in via Ik → Diensten van derden.",
+    "discovered": "Gevonden stekkers",
+    "add": "Stekker toevoegen"
+  },
       "pair": {
             "start": {
                   "intro": "Vul het IP adres van de smart plug in, of probeer automatisch te zoeken.",

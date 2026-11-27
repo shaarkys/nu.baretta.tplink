@@ -1,0 +1,93 @@
+<p data-i18n="p410m.setup"></p>
+<p data-i18n="pair.start.credentialsOverrideHint"></p>
+<p id="p410mAccount"></p>
+
+<div class="homey-form-group">
+  <label class="homey-form-label" for="p410mEmail" data-i18n="pair.start.tpLinkEmail"></label>
+  <input class="homey-form-input" id="p410mEmail" type="email" autocomplete="username">
+</div>
+<div class="homey-form-group">
+  <label class="homey-form-label" for="p410mPassword" data-i18n="pair.start.tpLinkPassword"></label>
+  <input class="homey-form-input" id="p410mPassword" type="password" autocomplete="current-password">
+</div>
+<div class="homey-form-group">
+  <label class="homey-form-label" for="p410mIp" data-i18n="pair.start.ipAddress"></label>
+  <input class="homey-form-input" id="p410mIp" type="text" placeholder="192.168.1.10">
+</div>
+<div class="homey-form-group" id="p410mDiscoveryResults" hidden>
+  <label class="homey-form-label" for="p410mResults" data-i18n="p410m.discovered"></label>
+  <select class="homey-form-select" id="p410mResults"></select>
+</div>
+<button type="button" class="homey-button-secondary" id="p410mDiscover" data-i18n="pair.start.startdiscovery"></button>
+<button type="button" class="homey-button-primary" id="p410mAdd" data-i18n="p410m.add"></button>
+
+<script>
+  (() => {
+    Homey.setTitle('Tapo P410M');
+    const ip = document.getElementById('p410mIp');
+    const results = document.getElementById('p410mResults');
+    const resultGroup = document.getElementById('p410mDiscoveryResults');
+    const discover = document.getElementById('p410mDiscover');
+    const add = document.getElementById('p410mAdd');
+    let candidates = [];
+    let selected;
+
+    const credentials = () => ({
+      deviceUsername: document.getElementById('p410mEmail').value.trim(),
+      devicePassword: document.getElementById('p410mPassword').value,
+    });
+    const run = async (button, action) => {
+      discover.disabled = true;
+      add.disabled = true;
+      button.classList.add('is-loading');
+      try {
+        await action();
+      } catch (error) {
+        await Homey.alert(error.message || __('pair.start.error'), 'error');
+      } finally {
+        discover.disabled = false;
+        add.disabled = false;
+        button.classList.remove('is-loading');
+      }
+    };
+
+    ip.addEventListener('input', () => { selected = null; });
+    const selectCandidate = () => {
+      selected = candidates[results.selectedIndex];
+      if (selected) ip.value = selected.ip;
+    };
+    results.addEventListener('change', selectCandidate);
+    discover.addEventListener('click', () => run(discover, async () => {
+      results.replaceChildren();
+      selected = null;
+      resultGroup.hidden = true;
+      candidates = await Homey.emit('discover', credentials());
+      if (!candidates.length) {
+        await Homey.alert(__('pair.start.nodevice'), 'error');
+        return;
+      }
+      for (const candidate of candidates) {
+        results.add(new Option(`${candidate.name} (${candidate.ip})`));
+      }
+      resultGroup.hidden = false;
+      selectCandidate();
+    }));
+    add.addEventListener('click', () => run(add, async () => {
+      const device = await Homey.emit('get_device', {
+        ip: ip.value.trim(),
+        deviceId: selected?.deviceId,
+        ...credentials(),
+      });
+      await Homey.createDevice(device);
+      Homey.done();
+    }));
+
+    Homey.emit('get_credential_status').then(status => {
+      if (status.configured) {
+        document.getElementById('p410mAccount').textContent = __('pair.start.globalCredentials', {
+          username: status.usernameHint,
+        });
+      }
+    }).catch(() => {});
+  })();
+</script>

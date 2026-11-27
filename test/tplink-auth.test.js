@@ -63,6 +63,7 @@ test('uses the fixture-established SMART transport for every supported Homey mod
     ['KS225', 'klap'],
     ['S500D', 'aes'],
     ['KS240', 'aes'],
+    ['P410M', 'klap'],
   ].forEach(([model, transport]) => {
     const options = getTpLinkClientOptions(model, {
       deviceUsername: ' account@example.com ',

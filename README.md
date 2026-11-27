@@ -20,6 +20,7 @@ Features vary by model and hardware or firmware revision.
 | Plugs and outlets | HS100, HS103, HS105, HS110, EP10, EP25, KP105, KP115, KP200, KP303 | On/off, LED control, and energy measurements on supported models |
 | Two-outlet plug | HS107 | Two separately paired outlets, local LAN on/off, and one shared parent-level LED; no energy monitoring or account credentials |
 | Power strips and outdoor outlets | HS300, EP40, KP400 | Separately paired outlets where supported, on/off, LED control, and energy measurements on supported models |
+| Tapo outdoor plug | P410M | Local on/off control, signed live power, and separate daily consumption and solar generation |
 | Dimmable outdoor plug | KP405 | On/off, dimming, and LED control |
 | Wall switches and dimmers | ES20M, HS200, HS210, HS220, KS225, KS230, S500D | On/off, dimming where supported, LED control, and model-specific measurements |
 | Motion and ambient-light switch | KS200M | On/off, LED control, motion alarm, and ambient-light measurement |
@@ -36,8 +37,9 @@ Newer TP-Link devices no longer accept the original unencrypted Kasa protocol. T
 - KS225 using the KLAP transport.
 - S500D using the AES transport.
 - KS240 using the AES transport, including separate fan and light child devices.
+- Tapo P410M using the KLAP transport.
 
-Configure the default TP-Link account once from the app Settings page. New KS225, S500D, and KS240 devices use that global source without copying its password into every paired device. If no default exists, the first successfully authenticated pairing can create it only after the selected physical device has accepted the credentials.
+Configure the default TP-Link account once from the app Settings page. New KS225, S500D, KS240, and P410M devices can use that global source without copying its password into every paired device. If no default exists, the first successfully authenticated pairing can create it only after the selected physical device has accepted the credentials.
 
 For a second TP-Link account, enter a different complete account pair during pairing or in that device's Advanced Settings. This creates a device-only override. Clearing both local credential fields explicitly returns the device to the global source. Existing devices without a source marker retain a complete legacy local pair before falling back to a complete global pair; use the Settings page's adoption action to convert matching legacy copies deliberately.
 
@@ -49,12 +51,14 @@ This support has passed API fixtures, automated tests, dependency checks, and Ho
 2. In Homey, add a device and select the driver matching the exact model.
 3. Try automatic discovery first.
 4. If discovery is blocked by a VLAN, Wi-Fi isolation, firewall, or router configuration, enter the device IP address manually.
-5. For KS225, S500D, or KS240, use the configured default TP-Link account or provide a complete account pair. A different complete pair becomes a device-only override. Pairing validates the selected physical target before it is saved.
+5. For KS225, S500D, KS240, or Tapo P410M, use the configured default TP-Link account or provide a complete account pair. A different complete pair becomes a device-only override. Pairing validates the selected physical target before it is saved.
 6. Select all discovered devices or channels that you want to add.
 
 HS107 discovery presents both physical outlets as separate Homey socket devices. They share the unit's parent-level status LED and use credential-free local Kasa LAN control; HS107 does not provide energy measurements.
 
 EP10 devices that use the original TCP transport can pair without credentials. Authenticated KLAP or AES EP10 firmware requires a complete account pair; a TCP pairing never stores or creates a global account from unused credentials.
+
+Set up the P410M in the Tapo app and enable **Me → Third-Party Services → Third-Party Compatibility**. In Homey, add **Tapo P410M** under **TP-Link KASA LAN**. The driver shows consumption as positive watts and solar generation as negative watts. Its two kWh readings reset with the plug's daily counters.
 
 Reserving an IP address in the router's DHCP configuration is recommended. If that is not possible, enable the dynamic-IP option in the device settings so the app can attempt rediscovery when the address changes.
 
@@ -98,3 +102,13 @@ Source code and issue tracking:
 - Homey community discussion: https://community.homey.app/t/app-pro-tp-link-kasa-lan-smart-plugs-and-bulbs-wifi/1045
 
 The app uses a maintained fork of Patrick Seal's `tplink-smarthome-api` and builds on earlier TP-Link protocol research by the open-source community. This is a community integration and is not affiliated with or endorsed by TP-Link or Athom.
+
+## Support development
+
+If this integration is useful to you, you can optionally support my ongoing development and maintenance:
+
+- [GitHub Sponsors](https://github.com/sponsors/shaarkys)
+- [Ko-fi](https://ko-fi.com/bretislavkubesa)
+- [PayPal](https://www.paypal.com/paypalme/bkubesa)
+
+Contributions are appreciated, never required, and do not affect features or support.

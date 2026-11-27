@@ -1,6 +1,11 @@
 {
   "flowErrors": { "invalidBrightness": "Brightness must be a number between 0 and 100." },
   "ks240": { "fanSpeed": "Fan level" },
+  "p410m": {
+    "setup": "Set up the plug in Tapo and enable Third-Party Compatibility in Me → Third-Party Services.",
+    "discovered": "Discovered plugs",
+    "add": "Add plug"
+  },
         "pair": {
                 "start": {
                         "intro": "Enter your device's IP address, or try automatic discovery.",

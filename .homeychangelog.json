@@ -220,5 +220,8 @@
   },
   "0.3.11": {
     "en": "Additional logging for HS200"
+  },
+  "0.3.12": {
+    "en": "Added experimental local support for the Tapo P410M outdoor plug, including on/off control, live power readings, and separate daily totals for electricity consumption and solar generation."
   }
 }

@@ -94,7 +94,7 @@
       "EP25"
     ]
   },
-  "version": "0.3.11",
+  "version": "0.3.12",
   "compatibility": ">=5.0.0",
   "author": {
     "name": "Bretislav Kubesa",
@@ -1731,8 +1731,12 @@
         "small": "drivers/p410m/assets/images/small.jpg"
       },
       "class": "socket",
-      "platforms": ["local"],
-      "connectivity": ["lan"],
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
       "capabilities": [
         "onoff",
         "measure_power",
@@ -1753,42 +1757,68 @@
           }
         }
       },
-      "pair": [{ "id": "start" }],
+      "pair": [
+        {
+          "id": "start"
+        }
+      ],
       "settings": [
         {
           "id": "settingIPAddress",
           "type": "text",
           "value": "0.0.0.0",
-          "label": { "en": "IP address", "nl": "IP-adres" }
+          "label": {
+            "en": "IP address",
+            "nl": "IP-adres"
+          }
         },
         {
           "id": "dynamicIp",
           "type": "checkbox",
           "value": false,
-          "label": { "en": "Rediscover changed IP address", "nl": "Gewijzigd IP-adres opnieuw zoeken" }
+          "label": {
+            "en": "Rediscover changed IP address",
+            "nl": "Gewijzigd IP-adres opnieuw zoeken"
+          }
         },
         {
           "id": "pollingInterval",
           "type": "number",
           "value": 10,
-          "attr": { "min": 2, "max": 60, "step": 1 },
-          "label": { "en": "Polling interval (seconds)", "nl": "Pollinginterval (seconden)" }
+          "attr": {
+            "min": 2,
+            "max": 60,
+            "step": 1
+          },
+          "label": {
+            "en": "Polling interval (seconds)",
+            "nl": "Pollinginterval (seconden)"
+          }
         },
         {
           "type": "group",
-          "label": { "en": "TP-Link account override", "nl": "Afwijkend TP-Link-account" },
+          "label": {
+            "en": "TP-Link account override",
+            "nl": "Afwijkend TP-Link-account"
+          },
           "children": [
             {
               "id": "deviceUsername",
               "type": "text",
               "value": "",
-              "label": { "en": "TP-Link account email", "nl": "E-mailadres van TP-Link-account" }
+              "label": {
+                "en": "TP-Link account email",
+                "nl": "E-mailadres van TP-Link-account"
+              }
             },
             {
               "id": "devicePassword",
               "type": "password",
               "value": "",
-              "label": { "en": "TP-Link account password", "nl": "Wachtwoord van TP-Link-account" }
+              "label": {
+                "en": "TP-Link account password",
+                "nl": "Wachtwoord van TP-Link-account"
+              }
             }
           ]
         }

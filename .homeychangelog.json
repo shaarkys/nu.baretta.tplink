@@ -226,5 +226,8 @@
   },
   "0.3.13": {
     "en": "Fixed Kasa KP405 dimming so raising brightness from 0% turns the plug on and Homey shows 0% while it is off. KP405 pairing and manual IP changes now reject addresses already assigned to another KP405."
+  },
+  "0.3.14": {
+    "en": "Fixed a crash when the Kasa HS107 failed to respond to a status check, allowing Homey to rediscover the plug when dynamic IP is enabled."
   }
 }

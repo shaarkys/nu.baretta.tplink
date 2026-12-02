@@ -51,7 +51,6 @@ class TPlinkPlugDevice extends Homey.Device {
         this.oldcurrentState = 0; 
         this.unreachableCount = 0; 
         this.discoverCount = 0; 
-        this.oldRelayState = this.getCapabilityValue('onoff') ? 1 : 0;
         let interval;
         // Ensures that the pollingInterval is properly set during initialization
         if (typeof settings["pollingInterval"] === 'number') {
@@ -149,6 +148,9 @@ class TPlinkPlugDevice extends Homey.Device {
     }
 
     async onSettings({ oldSettings, newSettings, changedKeys }) {
+        if (changedKeys.includes('settingIPAddress') && this.driver.isAddressInUse(newSettings.settingIPAddress, this)) {
+            throw new Error('Another KP405 already uses this IP address');
+        }
         await getRecovery(this).settingsChanged(changedKeys);
         try {
             for (const key of changedKeys) {
@@ -220,31 +222,30 @@ class TPlinkPlugDevice extends Homey.Device {
 
     async setBrightness(device, brightness) {
         try {
-            const brightnessValue = Math.max(0, Math.min(100, Math.round(brightness)));
+            if (!Number.isFinite(brightness) || brightness < 0 || brightness > 100) {
+                throw new RangeError('Brightness must be a finite number between 0 and 100');
+            }
+            const brightnessValue = brightness === 0 ? 0 : Math.max(1, Math.round(brightness));
             this.log('Setting brightness for device ' + device + ' to ' + brightnessValue);
             const sysInfo = await client.getSysInfo(device);
-            this.plug = client.getPlug({ host: device, sysInfo });
+            const plug = client.getPlug({ host: device, sysInfo });
+            const isOn = brightnessValue > 0;
 
-            if (!this.plug.dimmer) {
-                this.log('Device does not expose dimmer controls');
-                return false;
-            }
-
-            if (brightnessValue === 0) {
-                await this.plug.setPowerState(false);
-                await this.setCapabilityValue('dim', 0);
-                if (this.getCapabilityValue('onoff') !== false) {
-                    await this.setCapabilityValue('onoff', false);
+            if (isOn) {
+                await plug.dimmer.setBrightness(brightnessValue);
+                // KP405 can accept a brightness level with its relay still off.
+                if (sysInfo.relay_state !== 1) {
+                    this.log('Turning KP405 relay on after setting brightness');
+                    await plug.setPowerState(true);
                 }
-                return true;
+            } else {
+                await plug.setPowerState(false);
             }
 
-            await this.plug.dimmer.setBrightness(brightnessValue);
+            if (this.getCapabilityValue('onoff') !== isOn) {
+                await this.setCapabilityValue('onoff', isOn);
+            }
             await this.setCapabilityValue('dim', brightnessValue / 100);
-
-            if (brightnessValue > 0 && this.getCapabilityValue('onoff') !== true) {
-                await this.setCapabilityValue('onoff', true);
-            }
 
             return true;
         } catch (err) {
@@ -386,29 +387,24 @@ class TPlinkPlugDevice extends Homey.Device {
                 this.oldtotalState = this.getCapabilityValue('meter_power');
                 this.oldvoltageState = this.getCapabilityValue('measure_voltage');
                 this.oldcurrentState = this.getCapabilityValue('measure_current');
-                this.oldRelayState = this.getCapabilityValue('onoff') ? 1 : 0;
-
                 var total = data.emeter.realtime.total;
                 var corrected_total = total - this.totalOffset;
             }
 
-            if (this.oldRelayState !== data.sysInfo.relay_state) {
+            const relayState = data.sysInfo.relay_state;
+            const isOn = relayState === 1;
+            if ((relayState === 0 || relayState === 1) && this.getCapabilityValue('onoff') !== isOn) {
                 try {
-                    if (data.sysInfo.relay_state === 1) {
-                        this.log('Plug poll - relay is on ');
-                        await this.setCapabilityValue('onoff', true);
-                    } else {
-                        this.log('Plug poll - relay is off ');
-                        await this.setCapabilityValue('onoff', false);
-                    }
-                    this.oldRelayState = data.sysInfo.relay_state;
+                    this.log('Plug poll - relay is ' + (isOn ? 'on' : 'off'));
+                    await this.setCapabilityValue('onoff', isOn);
                 } catch (error) {
                     this.log("Error setting capability value: " + error.message);
                 }
             }
 
-            if (this.hasCapability('dim') && typeof data.sysInfo.brightness === 'number') {
-                const dimValue = Math.max(0, Math.min(1, data.sysInfo.brightness / 100));
+            const outputBrightness = relayState === 0 ? 0 : data.sysInfo.brightness;
+            if (this.hasCapability('dim') && Number.isFinite(outputBrightness)) {
+                const dimValue = Math.max(0, Math.min(1, outputBrightness / 100));
                 if (this.getCapabilityValue('dim') !== dimValue) {
                     try {
                         await this.setCapabilityValue('dim', dimValue);

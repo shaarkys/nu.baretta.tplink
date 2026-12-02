@@ -30,6 +30,11 @@ function guid() {
 
 class TPlinkPlugDriver extends Homey.Driver {
 
+    isAddressInUse(address, exceptDevice) {
+        return this.getDevices().some(device =>
+            device !== exceptDevice && device.getSettings().settingIPAddress === address);
+    }
+
 
     async onPair(session) {
         // socket is a direct channel to the front-end
@@ -154,16 +159,25 @@ client.on('plug-online', async (plug) => {
 
             // Set passed pair settings in variables
             //this.log("Got get_devices from front-end, IP =", data.ipaddress, " Name = ", data.deviceName);
-            session.emit('continue', null);
 
             // this method is run when Homey.emit('list_devices') is run on the front-end
             // which happens when you use the template `list_devices`
 
-            session.setHandler("list_devices", async (data) => {
-                //this.log("List_devices data: " + JSON.stringify(data));
-
-                return devices;
+            session.setHandler("list_devices", async () => {
+                const addresses = new Set();
+                const availableDevices = [];
+                for (const device of devices) {
+                    const address = device.settings.settingIPAddress;
+                    if (addresses.has(address) || this.isAddressInUse(address)) continue;
+                    addresses.add(address);
+                    availableDevices.push(device);
+                }
+                if (availableDevices.length === 0 && devices.length > 0) {
+                    throw new Error('Another KP405 already uses this IP address');
+                }
+                return availableDevices;
             });
+            await session.emit('continue', null);
         });
 
         session.setHandler("disconnect", () => {

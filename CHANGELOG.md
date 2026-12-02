@@ -2,6 +2,8 @@
 
 **Unreleased**
 
+- Fixed Kasa KP405 dimming so raising brightness from 0% turns the plug on, and Homey shows 0% while the plug is off. Homey also prevents new KP405 pairings and manual IP changes from reusing another KP405's address.
+
 - Added local Tapo P410M support with discovery, manual-IP pairing, on/off control, signed power, and separate daily consumption and solar generation readings.
 
 - Fixed HS220 slider error `-1008` at levels such as 28% by rounding brightness commands and Homey feedback to whole percentages; bundled API 5.0.4 applies this to SMART and IOT dimmers while preserving 0% as off.

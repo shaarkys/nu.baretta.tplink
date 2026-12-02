@@ -122,7 +122,7 @@ class HS107Driver extends Homey.Driver {
         }
       });
     } catch (error) {
-      this.warn('Unable to inspect existing HS107 devices during pairing:', error);
+      this.error('Unable to inspect existing HS107 devices during pairing:', error);
     }
 
     const removeDiscoveryListeners = () => {
@@ -145,7 +145,7 @@ class HS107Driver extends Homey.Driver {
         try {
           client.stopDiscovery();
         } catch (error) {
-          this.warn('Unable to stop HS107 discovery:', error);
+          this.error('Unable to stop HS107 discovery:', error);
         }
         state.active = false;
       }
@@ -159,12 +159,12 @@ class HS107Driver extends Homey.Driver {
       if (devices.length > 0) {
         this.log('Discovered HS107 outlets:', JSON.stringify(devices));
         Promise.resolve(session.emit('discovered_devices', devices)).catch(error => {
-          this.warn('Unable to report HS107 discovery results:', error);
+          this.error('Unable to report HS107 discovery results:', error);
         });
       } else {
         this.log('No HS107 outlets discovered');
         Promise.resolve(session.emit('discovery_failed', { devicesFound: false })).catch(error => {
-          this.warn('Unable to report HS107 discovery failure:', error);
+          this.error('Unable to report HS107 discovery failure:', error);
         });
       }
     };

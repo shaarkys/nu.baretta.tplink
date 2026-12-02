@@ -64,7 +64,7 @@ class HS107Device extends Homey.Device {
       try {
         await this.setSettings({ dynamicIp: false });
       } catch (error) {
-        this.warn('Unable to initialize HS107 dynamic-IP setting:', error);
+        this.error('Unable to initialize HS107 dynamic-IP setting:', error);
       }
     }
 
@@ -229,13 +229,13 @@ class HS107Device extends Homey.Device {
   }
 
   async handlePollingError(error) {
-    this.warn('HS107 status polling failed:', error);
+    this.error('HS107 status polling failed:', error);
     if (this.getSettings().dynamicIp === true) {
       try {
         if (typeof this.setUnavailable === 'function') await this.setUnavailable('Device offline');
         await this.discover();
       } catch (discoveryError) {
-        this.warn('HS107 dynamic-IP recovery failed:', discoveryError);
+        this.error('HS107 dynamic-IP recovery failed:', discoveryError);
       }
     }
   }
@@ -249,7 +249,7 @@ class HS107Device extends Homey.Device {
       try {
         state.client.stopDiscovery();
       } catch (error) {
-        this.warn('Unable to stop HS107 rediscovery:', error);
+        this.error('Unable to stop HS107 rediscovery:', error);
       }
     }
     if (state.client && typeof state.client.removeAllListeners === 'function') {
@@ -308,13 +308,13 @@ class HS107Device extends Homey.Device {
         this.log('HS107 parent rediscovered at', host);
         finish(true);
       } catch (error) {
-        this.warn('Unable to save HS107 rediscovered IP:', error);
+        this.error('Unable to save HS107 rediscovered IP:', error);
         finish(false);
       }
     };
 
     const onError = error => {
-      this.warn('HS107 rediscovery failed:', error);
+      this.error('HS107 rediscovery failed:', error);
       finish(false);
     };
 

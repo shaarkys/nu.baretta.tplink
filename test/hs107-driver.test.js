@@ -34,8 +34,6 @@ function createHomeyStub() {
 
       log() {}
 
-      warn() {}
-
       error() {}
     },
     Device: class Device {},
@@ -116,7 +114,6 @@ test('pairing exposes each undiscovered HS107 child once and keeps parent-child 
   const driver = new Driver();
   driver.getDevices = () => ({ existing: { getData: () => ({ id: 'parent-id', childId: 'parent-id01' }) } });
   driver.log = () => {};
-  driver.warn = () => {};
   driver.error = () => {};
   const session = createPairSession();
 
@@ -195,7 +192,6 @@ test('manual-IP pairing only accepts HS107 evidence from the requested host', { 
   const driver = new Driver();
   driver.getDevices = () => ({});
   driver.log = () => {};
-  driver.warn = () => {};
   driver.error = () => {};
   const session = createPairSession();
   const originalSetTimeout = global.setTimeout;
@@ -311,6 +307,8 @@ test('HS107 device uses child power methods, parent LED methods, one interval, a
   const intervals = [];
   const flowListeners = {};
   let availableCalls = 0;
+  const unavailableReasons = [];
+  const errors = [];
   const settingWrites = [];
 
   device.homey = {
@@ -344,10 +342,11 @@ test('HS107 device uses child power methods, parent LED methods, one interval, a
   device.setAvailable = async () => {
     availableCalls += 1;
   };
-  device.setUnavailable = async () => {};
+  device.setUnavailable = async reason => {
+    unavailableReasons.push(reason);
+  };
   device.log = () => {};
-  device.warn = () => {};
-  device.error = () => {};
+  device.error = (...args) => errors.push(args);
 
   const originalClearInterval = global.clearInterval;
   global.clearInterval = interval => {
@@ -382,7 +381,13 @@ test('HS107 device uses child power methods, parent LED methods, one interval, a
     await flowListeners.ledOff({ device });
     assert.deepEqual(parentLedCalls, [true, true, false]);
 
-    const rediscovery = device.discover();
+    const pollingError = new Error('HS107 timed out');
+    childPlug.getPowerState = async () => { throw pollingError; };
+    intervals[0].callback();
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.deepEqual(errors, [['HS107 status polling failed:', pollingError]]);
+    assert.deepEqual(unavailableReasons, ['Device offline']);
     const client = clientInstances[0];
     assert.deepEqual(client.discoveryOptions, {
       deviceTypes: ['plug'],
@@ -396,7 +401,8 @@ test('HS107 device uses child power methods, parent LED methods, one interval, a
       deviceId: 'parent-id',
       childId: 'parent-id01',
     });
-    assert.equal(await rediscovery, true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(device.pollInFlight, false);
     assert.deepEqual(settingWrites.at(-1), { settingIPAddress: '192.0.2.31' });
     assert.equal(data.childId, 'parent-id01');
     assert.equal(availableCalls, 2);

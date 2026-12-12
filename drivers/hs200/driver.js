@@ -196,7 +196,7 @@ class TPlinkPlugDriver extends Homey.Driver {
             if (
               !model.startsWith(TPLINK_MODEL) ||
               !deviceId ||
-              knownDeviceIds.has(deviceId) ||
+              (!targetHost && knownDeviceIds.has(deviceId)) ||
               discoveredDevices.some(device => device.deviceId === deviceId)
             ) {
               return;

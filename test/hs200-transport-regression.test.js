@@ -279,6 +279,35 @@ test('HS200 save rejects a selected device when targeted validation finds a diff
   });
 });
 
+test('HS200 discovery hides paired switches and manual IP reports an existing pairing', async () => {
+  const plug = {
+    host: '192.0.2.12',
+    model: 'HS200',
+    getSysInfo: async () => ({ model: 'HS200', deviceId: 'paired-id' }),
+  };
+  const { Client } = createClientStub(client => client.emit('plug-new', plug));
+  const Driver = loadFreshModule('../drivers/hs200/driver.js', {
+    homey: createHomeyStub(),
+    'tplink-smarthome-api': { Client },
+  });
+  const driver = new Driver();
+  driver.getDevices = () => [{ getSettings: () => ({ deviceId: 'paired-id' }) }];
+  const session = createPairSession();
+
+  await withFakeTimers(async timers => {
+    await driver.onPair(session);
+    const scan = session.handlers.get('discover')({});
+    timers.at(-1).callback();
+    assert.deepEqual(await scan, []);
+
+    const manual = session.handlers.get('get_devices')([{ ip: plug.host }]);
+    timers.at(-1).callback();
+    await assert.rejects(manual, /This HS200 is already paired/);
+    assert.equal(session.handlers.has('list_devices'), false);
+    assert.deepEqual(session.emitted.map(event => event.name), ['discovery_failed']);
+  });
+});
+
 test('HS200 TCP pairing does not persist or seed unused account credentials', { concurrency: false }, async () => {
   const plug = {
     host: '192.0.2.13',

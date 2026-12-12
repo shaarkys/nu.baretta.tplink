@@ -229,5 +229,8 @@
   },
   "0.3.14": {
     "en": "Fixed a crash when the Kasa HS107 failed to respond to a status check, allowing Homey to rediscover the plug when dynamic IP is enabled."
+  },
+  "0.3.15": {
+    "en": "Manual IP pairing now tells you when a responding Kasa HS200 is already paired with Homey."
   }
 }

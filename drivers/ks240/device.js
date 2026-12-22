@@ -433,14 +433,15 @@ class TPlinkKs240Device extends Homey.Device {
       await this.setCapabilityIfChanged('onoff', Boolean(isOn));
 
       if (this.channelType === 'fan') {
+        // The channel can retain its last level while off; Homey shows the output level.
         const fanLevel =
-          typeof childInfo.fan_speed_level === 'number'
+          isOn && typeof childInfo.fan_speed_level === 'number'
             ? childInfo.fan_speed_level
             : 0;
         await this.setCapabilityIfChanged('dim', fanLevel / FAN_MAX_LEVEL);
       } else {
         const brightness =
-          typeof childInfo.brightness === 'number' ? childInfo.brightness : 0;
+          isOn && typeof childInfo.brightness === 'number' ? childInfo.brightness : 0;
         await this.setCapabilityIfChanged('dim', brightness / 100);
       }
 

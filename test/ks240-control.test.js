@@ -68,7 +68,8 @@ test('KS240 initializes without a cached child list and routes independent polli
   await c.fan.onInit();
   await c.light.onInit();
   assert.equal(c.fan.values.onoff, false);
-  assert.equal(c.fan.values.dim, 0.5);
+  // The channel keeps level 2 while off; Homey shows the output level.
+  assert.equal(c.fan.values.dim, 0);
   assert.equal(c.light.values.onoff, true);
   assert.equal(c.light.values.dim, 0.35);
   assert.equal(c.f.logs.some(line => line.includes('Status polling failed')), false);
@@ -145,6 +146,7 @@ test('KS240 labels only the fan slider and preserves its options idempotently', 
   assert.equal(c.fan.optionWrites.length, 1);
   c.fan.capabilityOptions.dim = {};
   c.fan.setCapabilityOptions = async () => { throw new Error('Option write failed'); };
+  c.states[c.fanId].device_on = true;
   await c.fan.onInit();
   assert.equal(c.fan.values.dim, 0.5);
   assert.ok(c.f.logs.some(line => line.includes('Option write failed')));

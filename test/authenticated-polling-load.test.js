@@ -103,7 +103,7 @@ for (const id of ['ks240', 's500d']) {
       state.brightness = 20 + i;
       await device.getStatus();
       assert.equal(device.values.onoff, state.on, f.logs.join('\n'));
-      assert.equal(device.values.dim, state.brightness / 100);
+      assert.equal(device.values.dim, state.on ? state.brightness / 100 : 0);
     }
     assert.equal(device.plug, plug);
     assert.equal(state.handshakes, warmupHandshakes, 'Polling must not generate RSA keys or log in again');

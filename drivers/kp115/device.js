@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
 } = require('tplink-smarthome-api');
@@ -246,7 +247,7 @@ async getLed(device) {
             await this.setCapabilityValue('ledonoff', true);
         } catch (err) {
             this.log('Error turning LED on: ', err.message);
-            
+            throw err;
         }
     }
 
@@ -260,7 +261,7 @@ async getLed(device) {
             await this.setCapabilityValue('ledonoff', false);
         } catch (err) {
             this.log('Error turning LED off: ', err.message);
-            
+            throw err;
         }
     }
 
@@ -374,6 +375,7 @@ async getStatus() {
         }
 
 
+            await syncLedState(this, { sysInfo: data.sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

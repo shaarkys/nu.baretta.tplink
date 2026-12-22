@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const { Client } = require('tplink-smarthome-api');
 const client = new Client({ logLevel: 'silent' });
 
@@ -154,6 +155,12 @@ async onCapabilityLedOnoff(value, opts) {
                         settings.dynamicIp = newSettingsObj.dynamicIp;
                         break;
 
+                    case 'pollingInterval': {
+                        const interval = parseInt(newSettingsObj.pollingInterval, 10) || 10;
+                        this.log('Polling interval changed to ' + interval + ' seconds');
+                        this.pollDevice(interval);
+                        break;
+                    }
                     default:
                         this.log("Key not matched: " + i);
                         break;
@@ -173,7 +180,7 @@ async onCapabilityLedOnoff(value, opts) {
             await this.plug.setPowerState(true);
         } catch (err) {
             this.log('Error turning device on: ', err.message);
-
+            throw err;
         }
     }
 
@@ -186,18 +193,40 @@ async onCapabilityLedOnoff(value, opts) {
             await this.plug.setPowerState(false);
         } catch (err) {
             this.log('Error turning device off: ', err.message);
-
+            throw err;
         }
     }
 
     async setBrightness(device, brightness) {
         try {
-            this.log('Setting brightness for device ' + device + ' to ' + brightness);
+            if (!Number.isFinite(brightness) || brightness < 0 || brightness > 100) {
+                throw new RangeError('Brightness must be a finite number between 0 and 100');
+            }
+            const brightnessValue = brightness === 0 ? 0 : Math.max(1, Math.round(brightness));
+            this.log('Setting brightness for device ' + device + ' to ' + brightnessValue);
             const sysInfo = await client.getSysInfo(device);
-            this.plug = client.getPlug({ host: device, sysInfo: sysInfo });
-            await this.plug.dimmer.setBrightness(brightness);
+            const plug = client.getPlug({ host: device, sysInfo });
+            const isOn = brightnessValue > 0;
+
+            if (isOn) {
+                await plug.dimmer.setBrightness(brightnessValue);
+                // Setting a brightness need not switch an off relay back on.
+                if (sysInfo.relay_state !== 1) {
+                    this.log('Turning relay on after setting brightness');
+                    await plug.setPowerState(true);
+                }
+            } else {
+                await plug.setPowerState(false);
+            }
+
+            if (this.getCapabilityValue('onoff') !== isOn) {
+                await this.setCapabilityValue('onoff', isOn);
+            }
+            await this.setCapabilityValue('dim', brightnessValue / 100);
+            return true;
         } catch (err) {
-            this.log('Error setting brightness: ', err.message);
+            this.error('Error setting brightness:', err);
+            throw err;
         }
     }
 
@@ -252,7 +281,7 @@ async onCapabilityLedOnoff(value, opts) {
             await this.setCapabilityValue('ledonoff', true);
         } catch (err) {
             this.log('Error turning LED on: ', err.message);
-
+            throw err;
         }
     }
 
@@ -265,22 +294,15 @@ async onCapabilityLedOnoff(value, opts) {
             await this.setCapabilityValue('ledonoff', false);
         } catch (err) {
             this.log('Error turning LED off: ', err.message);
-
+            throw err;
         }
     }
 
     async onCapabilityDim(value, opts) {
         this.log("Capability called: dim value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-
-        try {
-            // Assuming the value is between 0.0 and 1.0, and converting it to a percentage
-            await this.setBrightness(device, value * 100);
-        } catch (err) {
-            this.log('Error setting brightness:', err.message);
-            // You can also perform additional error handling here if necessary
-        }
+        // Homey uses 0.0 to 1.0, the device a percentage. Errors are logged by setBrightness.
+        await this.setBrightness(this.getSettings().settingIPAddress, value * 100);
+        return null;
     }
 
     async getStatus() {
@@ -361,14 +383,22 @@ async onCapabilityLedOnoff(value, opts) {
                 // check if model support dimming
                 if (TPlinkModel === "HS220" || TPlinkModel === "ES20M" || TPlinkModel === "KS230") {
                     try {
-                        const brightness = this.plug.dimmer.brightness;
+                        // The device retains its last brightness while off; Homey shows the output level.
+                        const brightness = powerState ? this.plug.dimmer.brightness : 0;
                         recovery.logChanged('brightness', brightness, 'State - brightness level: ' + brightness);
                         // Update Homey device state for brightness
+                        if (Number.isFinite(brightness)) {
+                            const dimValue = Math.max(0, Math.min(1, brightness / 100));
+                            if (this.getCapabilityValue('dim') !== dimValue) {
+                                await this.setCapabilityValue('dim', dimValue);
+                            }
+                        }
                     } catch (err) {
                         this.log('Error getting brightness: ', err.message);
                     }
                 }
 
+            await syncLedState(this, { sysInfo: data.sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

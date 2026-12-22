@@ -4,6 +4,7 @@
 
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
 } = require('tplink-smarthome-api');
@@ -236,6 +237,7 @@ async reinitializeConnection(ipAddress) {
             this.log('Relay state for child socket ' + childId + ' is ' + (relayState ? 'on' : 'off'));
 
 
+            await syncLedState(this, { sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

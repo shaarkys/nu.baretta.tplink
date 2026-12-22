@@ -63,7 +63,7 @@ function fixture(id = 'hs110', { Client: ClientOverride, random = Math.random } 
           getLightState: async () => {
             if (state.infoError) throw state.infoError;
             return { on_off: 1, brightness: 60, hue: 180, saturation: 50,
-              color_temp: 3000, mode: 'normal' };
+              color_temp: 3000, mode: 'normal', ...(state.lightState || {}) };
           },
           setLightState: async value => state.commands.push({ ...options, command: 'light', value }),
         },

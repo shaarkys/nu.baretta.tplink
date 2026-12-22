@@ -2,6 +2,18 @@
 
 **Unreleased**
 
+- Kasa KS230 and ES20M now report their actual brightness to Homey, including changes made at the switch. Raising brightness from 0% turns the light on ([#2](https://github.com/shaarkys/nu.baretta.tplink/issues/2)).
+
+- Failed on/off, brightness, color, LED and bulb transition commands now show an error in Homey and in Flows instead of reporting success, for all affected plugs, switches and bulbs.
+
+- KS225, S500D, KS240 and all bulbs now show 0% brightness or fan level while off. Raising the brightness of a bulb, KS225 or S500D that is off turns it on.
+
+- KL400 and KL430 now report hue, saturation and color temperature changes made outside Homey.
+
+- Fixed the HS300 LED switch, and the LED setting now follows changes made outside Homey on all models with an LED switch.
+
+- Changing the polling interval of a KS230, ES20M or KP105 now takes effect immediately.
+
 - Manual IP pairing now tells you when a responding Kasa HS200 is already paired with Homey.
 
 - Fixed a Kasa HS107 crash after a failed status poll so Homey can log the error and retry discovery when dynamic IP is enabled.

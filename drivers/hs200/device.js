@@ -2,6 +2,7 @@
 const Homey = require('homey');
 const { isIP } = require('node:net');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const { Client } = require('tplink-smarthome-api');
 
 const {
@@ -463,6 +464,7 @@ async powerOn(device) {
             }
 
 
+            await syncLedState(this, { sysInfo: data.sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

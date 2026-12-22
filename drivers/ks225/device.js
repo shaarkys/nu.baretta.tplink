@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
 } = require('tplink-smarthome-api');
@@ -339,6 +340,11 @@ class TPlinkPlugDevice extends Homey.Device {
             }
 
             await this.plug.dimmer.setBrightness(brightnessValue);
+            // Setting a brightness need not switch an off relay back on.
+            if (sysInfo.relay_state !== 1) {
+                this.log('Turning relay on after setting brightness');
+                await this.plug.setPowerState(true);
+            }
             await this.setCapabilityValue('dim', brightnessValue / 100);
 
             if (brightnessValue > 0 && this.getCapabilityValue('onoff') !== true) {
@@ -389,7 +395,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.setCapabilityValue('ledonoff', true);
         } catch (err) {
             this.log('Error turning LED on: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -403,7 +409,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.setCapabilityValue('ledonoff', false);
         } catch (err) {
             this.log('Error turning LED off: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -506,8 +512,10 @@ class TPlinkPlugDevice extends Homey.Device {
                 }
             }
 
-            if (this.hasCapability('dim') && typeof data.sysInfo.brightness === 'number') {
-                const dimValue = Math.max(0, Math.min(1, data.sysInfo.brightness / 100));
+            // The device retains its last brightness while off; Homey shows the output level.
+            const outputBrightness = data.sysInfo.relay_state === 0 ? 0 : data.sysInfo.brightness;
+            if (this.hasCapability('dim') && Number.isFinite(outputBrightness)) {
+                const dimValue = Math.max(0, Math.min(1, outputBrightness / 100));
                 if (this.getCapabilityValue('dim') !== dimValue) {
                     try {
                         await this.setCapabilityValue('dim', dimValue);
@@ -544,6 +552,7 @@ class TPlinkPlugDevice extends Homey.Device {
             }
 
 
+            await syncLedState(this, { sysInfo: data.sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

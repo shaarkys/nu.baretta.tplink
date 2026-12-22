@@ -4,6 +4,7 @@
 
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
 } = require('tplink-smarthome-api');
@@ -141,9 +142,11 @@ class TPlinkPlugDevice extends Homey.Device {
         let device = this.getSettings().settingIPAddress;
         this.log("Capability called: LED onoff value: ", value, "for ChildID ", childId);
 
-        if (childId) {
-            // If childId is present, control the LED of the specific socket on the HS300
-            await this.ledOnOffSocket(device, childId, value);
+        // All outlets share the LED of the power strip.
+        if (value) {
+            await this.ledOn(device);
+        } else {
+            await this.ledOff(device);
         }
     }
 
@@ -278,7 +281,7 @@ async reinitializeConnection(ipAddress) {
             await this.setCapabilityValue('ledonoff', true);
         } catch (err) {
             this.log('Error turning LED on: ', err.message);
-            
+            throw err;
         }
     }
 
@@ -291,7 +294,7 @@ async reinitializeConnection(ipAddress) {
             await this.setCapabilityValue('ledonoff', false);
         } catch (err) {
             this.log('Error turning LED off: ', err.message);
-            
+            throw err;
         }
     }
 
@@ -367,6 +370,7 @@ async reinitializeConnection(ipAddress) {
                 this.log(`Updated stats for child socket ${childId}: Power - ${power}W, Voltage - ${voltage}V, Current - ${current}A, Total - ${total}kWh`);
             }
 
+            await syncLedState(this, { sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

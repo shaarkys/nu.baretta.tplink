@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
 } = require('tplink-smarthome-api');
@@ -279,7 +280,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.plug.setPowerState(true);
         } catch (err) {
             this.log('Error turning device on: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -292,7 +293,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.plug.setPowerState(false);
         } catch (err) {
             this.log('Error turning device off: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -347,7 +348,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.setCapabilityValue('ledonoff', true)
         } catch (err) {
             this.log('Error turning LED on: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -361,7 +362,7 @@ class TPlinkPlugDevice extends Homey.Device {
             await this.setCapabilityValue('ledonoff', false);
         } catch (err) {
             this.log('Error turning LED off: ' + getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-
+            throw err;
         }
     }
 
@@ -475,6 +476,7 @@ class TPlinkPlugDevice extends Homey.Device {
             }
 
 
+            await syncLedState(this, { sysInfo: data.sysInfo, plug: this.plug, recovery, poll });
             await recovery.succeeded(poll);
         } catch (error) {
             await recovery.failed(poll, error);

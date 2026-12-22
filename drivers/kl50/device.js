@@ -138,21 +138,21 @@ class TPlinkBulbDevice extends Homey.Device {
     }
 
     // this method is called when the Device has requested a state change (turned on or off)
-    onCapabilityOnoff(value, opts, callback) {
+    async onCapabilityOnoff(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: onoff value: ", value);
         let settings = this.getSettings();
         let device = settings["settingIPAddress"];
         if (value) {
-            this.powerOn(device);
+            await this.powerOn(device);
         } else {
-            this.powerOff(device);
+            await this.powerOff(device);
         }
         // Then, emit a callback ( err, result )
         return true;
     }
 
-    onCapabilityDim(value, opts, callback) {
+    async onCapabilityDim(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: dim value: ", value);
         let settings = this.getSettings();
@@ -166,14 +166,18 @@ class TPlinkBulbDevice extends Homey.Device {
             dimLevel = 5;
         }
         this.log('Setting brightness ' + device + ' to ' + dimLevel);
-        this.dim(device, dimLevel);
-        this.setCapabilityValue('dim', value)
-            .catch(this.error);
+        // Homey shows 0% while the bulb is off, so raising the level also turns it on.
+        // Zero keeps selecting the minimum level and leaves the bulb's on/off state alone.
+        await this.dim(device, dimLevel, value > 0);
+        if (value > 0) {
+            await this.setCapabilityValue('onoff', true).catch(this.error);
+            await this.setCapabilityValue('dim', dimLevel / 100).catch(this.error);
+        }
         // Then, emit a callback ( err, result )
         return (null, value);
     }
 
-    onCapabilityHue(value, opts, callback) {
+    async onCapabilityHue(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: hue value: ", value);
         let settings = this.getSettings();
@@ -188,14 +192,14 @@ class TPlinkBulbDevice extends Homey.Device {
             hueLevel = 0;
         }
         this.log('Setting hue level of ' + device + ' to ' + hueLevel);
-        this.set_hue(device, hueLevel);
+        await this.set_hue(device, hueLevel);
         this.setCapabilityValue('light_hue', value)
             .catch(this.error);
         // Then, emit a callback ( err, result )
         return (null, value);
     }
 
-    onCapabilitySaturation(value, opts, callback) {
+    async onCapabilitySaturation(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: saturation value: ", value);
         let settings = this.getSettings();
@@ -209,14 +213,14 @@ class TPlinkBulbDevice extends Homey.Device {
             saturationLevel = 0;
         }
         this.log('Setting light saturation of ' + device + ' to ' + saturationLevel);
-        this.set_saturation(device, saturationLevel);
+        await this.set_saturation(device, saturationLevel);
         this.setCapabilityValue('light_saturation', value)
             .catch(this.error);
         // Then, emit a callback ( err, result )
         return (null, value);
     }
 
-    onCapabilityTemperature(value, opts, callback) {
+    async onCapabilityTemperature(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: light temperature value: ", value);
         let settings = this.getSettings();
@@ -233,7 +237,7 @@ class TPlinkBulbDevice extends Homey.Device {
                 tempLevel = kelvinLow;
             }
             this.log('Setting light temperature of ' + device + ' to ' + tempLevel);
-            this.color_temp(device, tempLevel);
+            await this.color_temp(device, tempLevel);
             this.setCapabilityValue('light_temperature', value)
                 .catch(this.error);
             // Then, emit a callback ( err, result )
@@ -241,14 +245,14 @@ class TPlinkBulbDevice extends Homey.Device {
         }
     }
 
-    onCapabilityMode(value, opts, callback) {
+    async onCapabilityMode(value, opts, callback) {
         // ... set value to real device
         this.log("Capability called: mode value: ", value);
         let settings = this.getSettings();
         let device = settings["settingIPAddress"];
         this.log('Setting light mode of ' + device + ' to ' + value);
         //   Someone touched one of the 'mode' icons: turn on device
-        this.powerOn(device);
+        await this.powerOn(device);
         this.setCapabilityValue('light_mode', value)
             .catch(this.error);
         // Then, emit a callback ( err, result )
@@ -309,7 +313,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in powerOn method: ', err.message);
-
+            throw err;
         }
     }
 
@@ -321,17 +325,20 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in powerOff method: ', err.message);
+            throw err;
         }
     }
 
-    async dim(device, dimLevel) {
+    async dim(device, dimLevel, turnOn = false) {
         try {
             const sysInfo = await client.getSysInfo(device);
             this.bulb = client.getBulb({ host: device, sysInfo: sysInfo });
             options = { "transition_period": 30, "brightness": dimLevel };
+            if (turnOn) options.on_off = 1;
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in dim method: ', err.message);
+            throw err;
         }
     }
 
@@ -343,6 +350,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in color_temp method: ', err.message);
+            throw err;
         }
     }
 
@@ -355,6 +363,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in set_hue method: ', err.message);
+            throw err;
         }
     }
 
@@ -367,6 +376,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in set_saturation method: ', err.message);
+            throw err;
         }
     }
 
@@ -395,6 +405,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in circadianModeOn method: ', err.message);
+            throw err;
         }
     }
 
@@ -407,6 +418,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in circadianModeOff method: ', err.message);
+            throw err;
         }
     }
 
@@ -419,6 +431,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in onTransition method: ', err.message);
+            throw err;
         }
     }
 
@@ -431,6 +444,7 @@ async reinitializeConnection(ipAddress) {
             await this.bulb.lighting.setLightState(options);
         } catch (err) {
             this.log('Error in offTransition method: ', err.message);
+            throw err;
         }
     }
 
@@ -491,37 +505,37 @@ async reinitializeConnection(ipAddress) {
                     this.setCapabilityValue('onoff', true)
                         .catch(this.error);
 
-                    // bulbState mode: circadian or normal. Only for LB130/120 and KL130/120
-                    if ((TPlinkModel == "LB130") || (TPlinkModel == "LB120") || (TPlinkModel == "KL130") || (TPlinkModel == "KL120")) {
+                    // bulbState mode: circadian or normal. Only for models with a color temperature.
+                    if (this.hasCapability('light_temperature')) {
                         if (bulbState.mode == "normal") {
                             recovery.logChanged('bulbMode', bulbState.mode, 'Bulb state: normal');
-                        } else
-                            if (bulbState.mode == "circadian") {
-                                recovery.logChanged('bulbMode', bulbState.mode, 'Bulb state: circadian');
+                        } else if (bulbState.mode == "circadian") {
+                            recovery.logChanged('bulbMode', bulbState.mode, 'Bulb state: circadian');
+                        }
+
+                        if (Number.isFinite(bulbState.color_temp)) {
+                            const ratio = 1 - ((bulbState.color_temp - kelvinLow) / (kelvinHigh - kelvinLow));
+                            const newTemperature = bulbState.color_temp === 0 ? 0 : this.round(Math.max(0, Math.min(1, ratio)), 2);
+                            if (this.oldColorTemp !== newTemperature) {
+                                this.log('ColorTemp changed: ' + newTemperature);
+                                this.setCapabilityValue('light_temperature', newTemperature)
+                                    .catch(this.error);
                             }
-
-                        if (bulbState.color_temp == 0) {
-                            var new_light_temperature = 0
-                        } else {
-                            var new_light_temperature = this.round(1 - ((bulbState.color_temp - kelvinLow) / (kelvinHigh - kelvinLow)), 2);
-                        }
-
-                        if (this.oldColorTemp != new_light_temperature) {
-                            this.log('ColorTemp changed: ' + new_light_temperature);
-                            this.setCapabilityValue('light_temperature', new_light_temperature)
-                                .catch(this.error);
-                        }
-                        if (this.oldSaturation != bulbState.saturation / 100) {
-                            this.log('Saturation changed: ' + bulbState.saturation);
-                            this.setCapabilityValue('light_saturation', bulbState.saturation / 100)
-                                .catch(this.error);
                         }
                     }
 
-                    if ((TPlinkModel == "LB130") || (TPlinkModel == "KL130")) {
-                        if (this.oldHue != this.round((bulbState.hue / 360), 2)) {
-                            this.log('Hue changed: ' + this.round((bulbState.hue / 360), 2));
-                            this.setCapabilityValue('light_hue', this.round((bulbState.hue / 360), 2))
+                    if (this.hasCapability('light_saturation') && Number.isFinite(bulbState.saturation) &&
+                        this.oldSaturation !== bulbState.saturation / 100) {
+                        this.log('Saturation changed: ' + bulbState.saturation);
+                        this.setCapabilityValue('light_saturation', bulbState.saturation / 100)
+                            .catch(this.error);
+                    }
+
+                    if (this.hasCapability('light_hue') && Number.isFinite(bulbState.hue)) {
+                        const newHue = this.round(bulbState.hue / 360, 2);
+                        if (this.oldHue !== newHue) {
+                            this.log('Hue changed: ' + newHue);
+                            this.setCapabilityValue('light_hue', newHue)
                                 .catch(this.error);
                         }
                     }
@@ -542,8 +556,10 @@ async reinitializeConnection(ipAddress) {
                         this.log('Light_mode changed: ' + this.getCapabilityValue('light_mode'));
                     }
 
-                } else {
-                    //    this.log("BulbState.on_off undefined or not changed")
+                } else if (bulbState.on_off === 0 && this.oldBrightness !== 0) {
+                    // The bulb retains its last brightness while off; Homey shows the output level.
+                    this.setCapabilityValue('dim', 0)
+                        .catch(this.error);
                 }
             });
 

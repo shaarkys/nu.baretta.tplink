@@ -232,5 +232,8 @@
   },
   "0.3.15": {
     "en": "Manual IP pairing now tells you when a responding Kasa HS200 is already paired with Homey."
+  },
+  "0.3.16": {
+    "en": "Kasa KS230 and ES20M now show their actual brightness, all dimmers and bulbs show 0% while off, failed commands now report an error in Homey and Flows, and LED status, KL400/KL430 colors and polling interval changes now update correctly."
   }
 }

@@ -235,5 +235,8 @@
   },
   "0.3.16": {
     "en": "Kasa KS230 and ES20M now show their actual brightness, all dimmers and bulbs show 0% while off, failed commands now report an error in Homey and Flows, and LED status, KL400/KL430 colors and polling interval changes now update correctly."
+  },
+  "0.3.17": {
+    "en": "Bulbs now apply color and white scenes reliably, on/off state no longer flips back briefly after a command, \"Reset meter\" now works on the HS300 and reports errors, the \"Set Brightness\" Flow card supports the ES20M, and newly paired HS200 switches no longer list energy readings they cannot measure."
   }
 }

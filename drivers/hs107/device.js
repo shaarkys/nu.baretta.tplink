@@ -2,6 +2,7 @@
 
 const Homey = require('homey');
 const { Client } = require('tplink-smarthome-api');
+const { trackCommands, commandMark, commandSince } = require('../../lib/tplink-commands');
 
 const MODEL_PATTERN = /^HS107(?:\([^()]+\))?$/i;
 const POLL_INTERVAL_MS = 10000;
@@ -47,6 +48,7 @@ function getChildrenEntries(plug) {
 
 class HS107Device extends Homey.Device {
   async onInit() {
+    trackCommands(this);
     this.client = new Client();
     this.pollingInterval = null;
     this.pollInFlight = false;
@@ -210,6 +212,7 @@ class HS107Device extends Homey.Device {
   }
 
   async getStatus() {
+    const mark = commandMark(this);
     const settings = this.getSettings();
     const { childPlug, parentPlug } = await this.getConnection(settings.settingIPAddress);
     const powerState = await withTimeout(
@@ -222,8 +225,11 @@ class HS107Device extends Homey.Device {
       API_TIMEOUT_MS,
       'HS107 parent LED status request',
     );
-    await this.setCapabilityValue('onoff', Boolean(powerState));
-    await this.setCapabilityValue('ledonoff', Boolean(ledState));
+    // A state read before or during a command may be outdated; the next poll publishes it.
+    if (!commandSince(this, mark)) {
+      await this.setCapabilityValue('onoff', Boolean(powerState));
+      await this.setCapabilityValue('ledonoff', Boolean(ledState));
+    }
     if (typeof this.setAvailable === 'function') await this.setAvailable();
     return { onoff: Boolean(powerState), ledonoff: Boolean(ledState) };
   }

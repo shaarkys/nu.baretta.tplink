@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { resetMeter, undoResetMeter } = require('../../lib/tplink-meter');
 const { syncLedState } = require('../../lib/tplink-led');
 const { Client } = require('tplink-smarthome-api');
 const { metadata, brightnessState } = require('../../lib/hs220-diagnostics');
@@ -124,6 +125,14 @@ class TPlinkPlugDevice extends Homey.Device {
         this.registerCapabilityListener('ledonoff', this.onCapabilityLedOnoff.bind(this));
 
         this.registerCapabilityListener('dim', this.onCapabilityDim.bind(this));
+
+        this.homey.flow.getActionCard('meter_reset').registerRunListener(async (args, state) => {
+            return args.device.meter_reset(args.device.getSettings().settingIPAddress);
+        });
+
+        this.homey.flow.getActionCard('undo_meter_reset').registerRunListener(async (args, state) => {
+            return args.device.undo_meter_reset(args.device.getSettings().settingIPAddress);
+        });
 
     } // end onInit
 
@@ -388,6 +397,14 @@ async getLed(device) {
         }
     }
 
+    // The Flow cards list this model although it has no energy meter.
+    async meter_reset() {
+        await resetMeter(this);
+    }
+
+    async undo_meter_reset() {
+        await undoResetMeter(this);
+    }
     async getStatus() {
         const recovery = getRecovery(this);
         const poll = recovery.beginPoll();

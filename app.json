@@ -2222,10 +2222,6 @@
       "class": "socket",
       "capabilities": [
         "onoff",
-        "measure_power",
-        "meter_power",
-        "measure_current",
-        "measure_voltage",
         "ledonoff"
       ],
       "mobile": {
@@ -2234,15 +2230,6 @@
             "id": "icon",
             "capabilities": [
               "onoff"
-            ]
-          },
-          {
-            "id": "sensor",
-            "capabilities": [
-              "meter_power",
-              "measure_power",
-              "measure_current",
-              "measure_voltage"
             ]
           },
           {
@@ -4405,7 +4392,7 @@
           {
             "name": "device",
             "type": "device",
-            "filter": "driver_id=hs220|ks230|kp405|ks225|s500d|ks240"
+            "filter": "driver_id=hs220|ks230|kp405|ks225|s500d|ks240|es20m"
           },
           {
             "name": "brightness",

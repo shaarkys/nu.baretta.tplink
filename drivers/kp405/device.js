@@ -1,6 +1,7 @@
 'use strict';
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { resetMeter, undoResetMeter } = require('../../lib/tplink-meter');
 const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
@@ -324,30 +325,12 @@ class TPlinkPlugDevice extends Homey.Device {
     }
 
 
-    async meter_reset(device) {
-        this.log('Reset meter ');
-        try {
-            const sysInfo = await client.getSysInfo(device);
-            this.plug = client.getPlug({ host: device, sysInfo: sysInfo });
-            // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-            // this.plug.emeter.eraseStats(null);
-            this.log('Setting totalOffset to oldtotalState: ' + this.oldtotalState);
-            this.totalOffset = this.oldtotalState;
-            await this.setSettings({
-                totalOffset: this.totalOffset
-            }).catch(this.error);
-        } catch (err) {
-            this.log('Error resetting meter: ', err.message);
-        }
+    async meter_reset() {
+        await resetMeter(this);
     }
 
-    undo_meter_reset(device) {
-        this.log('Undo reset meter, setting totalOffset to 0 ');
-        // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-        this.totalOffset = 0;
-        this.setSettings({
-            totalOffset: this.totalOffset
-        }).catch(this.error);
+    async undo_meter_reset() {
+        await undoResetMeter(this);
     }
 
     async getStatus() {
@@ -389,6 +372,7 @@ class TPlinkPlugDevice extends Homey.Device {
                 this.oldvoltageState = this.getCapabilityValue('measure_voltage');
                 this.oldcurrentState = this.getCapabilityValue('measure_current');
                 var total = data.emeter.realtime.total;
+                this.meterTotal = total;
                 var corrected_total = total - this.totalOffset;
             }
 

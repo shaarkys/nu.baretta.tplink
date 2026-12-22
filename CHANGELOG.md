@@ -2,6 +2,18 @@
 
 **Unreleased**
 
+- A status check that overlaps a command no longer briefly shows the previous state in Homey.
+
+- HS100, HS103, EP10, HS200 and HS210 now correct the on/off state when the physical button is used right after a Homey command.
+
+- The "Set Brightness" Flow card now supports the ES20M.
+
+- "Reset meter" now reports failures, works on the HS300, and gives the right total when used more than once.
+
+- Color bulbs now report whether they are in color or temperature mode, and the coldest color temperature can be selected. Scenes that set several light values are now sent to the bulb as one command.
+
+- Newly paired HS200 switches no longer list energy readings, which this model does not measure. Already paired switches are unchanged.
+
 - Kasa KS230 and ES20M now report their actual brightness to Homey, including changes made at the switch. Raising brightness from 0% turns the light on ([#2](https://github.com/shaarkys/nu.baretta.tplink/issues/2)).
 
 - Failed on/off, brightness, color, LED and bulb transition commands now show an error in Homey and in Flows instead of reporting success, for all affected plugs, switches and bulbs.

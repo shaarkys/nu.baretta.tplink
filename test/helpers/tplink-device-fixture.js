@@ -142,6 +142,7 @@ function fixture(id = 'hs110', { Client: ClientOverride, random = Math.random } 
       log: (...args) => state.logs.push(args.join(' ')),
       error: (...args) => state.logs.push(args.join(' ')),
       registerCapabilityListener() {},
+      registerMultipleCapabilityListener() {},
       homey: {
         flow: { getActionCard: () => ({ registerRunListener() {} }) },
         app: { getGlobalCredentials: () => state.globalCredentials || null },

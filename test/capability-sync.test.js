@@ -19,6 +19,9 @@ async function initialized(id) {
   for (const key of capabilities) if (!(key in f.device.values)) f.device.values[key] = null;
   f.listeners = {};
   f.device.registerCapabilityListener = (key, listener) => { f.listeners[key] = listener; };
+  f.device.registerMultipleCapabilityListener = (keys, listener) => {
+    for (const key of keys) f.listeners[key] = value => listener({ [key]: value }, {});
+  };
   f.device.driver = { isAddressInUse: () => false };
   await f.device.onInit();
   return f;

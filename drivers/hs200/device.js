@@ -2,6 +2,7 @@
 const Homey = require('homey');
 const { isIP } = require('node:net');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { resetMeter, undoResetMeter } = require('../../lib/tplink-meter');
 const { syncLedState } = require('../../lib/tplink-led');
 const { Client } = require('tplink-smarthome-api');
 
@@ -353,30 +354,12 @@ async powerOn(device) {
     }
 
 
-    async meter_reset(device) {
-        this.log('Reset meter ');
-        try {
-            const sysInfo = await this.client.getSysInfo(device);
-            this.plug = this.client.getPlug({ host: device, sysInfo: sysInfo });
-            // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-            // this.plug.emeter.eraseStats(null);
-            this.log('Setting totalOffset to oldtotalState: ' + this.oldtotalState);
-            this.totalOffset = this.oldtotalState;
-            await this.setSettings({
-                totalOffset: this.totalOffset
-            }).catch(this.error);
-        } catch (err) {
-            this.log('Error resetting meter: ', getSafeErrorMessage(err, this.getSettings(), getGlobalCredentials(this)));
-        }
+    async meter_reset() {
+        await resetMeter(this, { metered: false });
     }
 
-    undo_meter_reset(device) {
-        this.log('Undo reset meter, setting totalOffset to 0 ');
-        // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-        this.totalOffset = 0;
-        this.setSettings({
-            totalOffset: this.totalOffset
-        }).catch(this.error);
+    async undo_meter_reset() {
+        await undoResetMeter(this, { metered: false });
     }
 
     async getStatus() {
@@ -419,10 +402,13 @@ async powerOn(device) {
                 this.oldRelayState = this.getCapabilityValue('onoff') ? 1 : 0;
 
                 var total = data.emeter.realtime.total;
+                this.meterTotal = total;
                 var corrected_total = total - this.totalOffset;
             }
 
-            if (this.oldRelayState !== data.sysInfo.relay_state) {
+            // Homey can differ from the last polled state after a command, so compare both.
+            if (this.oldRelayState !== data.sysInfo.relay_state ||
+                this.getCapabilityValue('onoff') !== (data.sysInfo.relay_state === 1)) {
                 try {
                     if (data.sysInfo.relay_state === 1) {
                         this.log('Plug poll - relay is on ');

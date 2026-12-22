@@ -4,6 +4,7 @@
 
 const Homey = require('homey');
 const { getRecovery } = require('../../lib/tplink-recovery');
+const { resetMeter, undoResetMeter } = require('../../lib/tplink-meter');
 const { syncLedState } = require('../../lib/tplink-led');
 const {
     Client
@@ -298,36 +299,12 @@ async reinitializeConnection(ipAddress) {
         }
     }
 
-    async meter_reset(device) {
-        try {
-            this.log('Reset meter');
-            const sysInfo = await client.getSysInfo(device);
-            this.plug = client.getPlug({ host: device, sysInfo: sysInfo, childId: childId });
-            // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-            // this.plug.emeter.eraseStats(null);
-                        this.log('Setting totalOffset to oldtotalState: ' + this.getCapabilityValue('meter_power'));
-            this.totalOffset = this.getCapabilityValue('meter_power') || 0;
-            await this.setSettings({
-                totalOffset: this.totalOffset
-            });
-        } catch (err) {
-            this.log("Caught error in meter_reset: " + err.message);
-            // Handle the error accordingly
-        }
+    async meter_reset() {
+        await resetMeter(this);
     }
 
-    async undo_meter_reset(device) {
-        try {
-            this.log('Undo reset meter, setting totalOffset to 0');
-            // reset meter for counters in Kasa app. Does not actually clear the total counter though...
-            this.totalOffset = 0;
-            await this.setSettings({
-                totalOffset: this.totalOffset
-            });
-        } catch (err) {
-            this.log("Caught error in undo_meter_reset: " + err.message);
-            // Handle the error accordingly
-        }
+    async undo_meter_reset() {
+        await undoResetMeter(this);
     }
 
     async getStatus() {
@@ -342,7 +319,7 @@ async reinitializeConnection(ipAddress) {
 
         try {
             const sysInfo = await client.getSysInfo(device);
-            if (!recovery.isCurrent(poll)) return;
+            if (!recovery.isFresh(poll)) return;
             this.plug = client.getPlug({ host: device, sysInfo: sysInfo, childId: childId });
 
             // Check the relay state of the specific socket
@@ -360,7 +337,8 @@ async reinitializeConnection(ipAddress) {
                 const power = realtimeStats.power || 0;
                 const voltage = realtimeStats.voltage || 0;
                 const current = realtimeStats.current || 0;
-                const total = realtimeStats.total || 0;
+                this.meterTotal = realtimeStats.total || 0;
+                const total = this.meterTotal - (this.totalOffset || 0);
 
                 this.setCapabilityValue('measure_power', power).catch(this.error);
                 this.setCapabilityValue('measure_voltage', voltage).catch(this.error);

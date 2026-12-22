@@ -65,7 +65,6 @@ class TPlinkBulbDevice extends Homey.Device {
         this.unreachableCount = 0; 
         this.discoverCount = 0; 
         this.oldBulbState = this.getCapabilityValue('onoff') === true ? 1 : 0; 
-        this.oldMode = mode[this.getCapabilityValue('light_mode')] || mode.color;
 
         let interval;
         // Ensures that the pollingInterval is properly set during initialization
@@ -88,12 +87,11 @@ class TPlinkBulbDevice extends Homey.Device {
 
         // Capabilities: "measure_power", "meter_power""
         //"onoff", "dim", "light_hue", "light_saturation","light_mode","light_temperature"
-        this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
-        this.registerCapabilityListener('dim', this.onCapabilityDim.bind(this));
-        this.registerCapabilityListener('light_hue', this.onCapabilityHue.bind(this));
-        this.registerCapabilityListener('light_saturation', this.onCapabilitySaturation.bind(this));
-        this.registerCapabilityListener('light_temperature', this.onCapabilityTemperature.bind(this));
-        this.registerCapabilityListener('light_mode', this.onCapabilityMode.bind(this));
+        // Scenes send these one by one in no fixed order, so handle them as one change.
+        this.registerMultipleCapabilityListener(
+            ['onoff', 'dim', 'light_hue', 'light_saturation', 'light_temperature', 'light_mode']
+                .filter(capability => this.hasCapability(capability)),
+            this.onCapabilitiesSet.bind(this), 250);
 
         // flow conditions
 
@@ -137,126 +135,90 @@ class TPlinkBulbDevice extends Homey.Device {
         clearTimeout(this.pollStartTimer);
     }
 
-    // this method is called when the Device has requested a state change (turned on or off)
-    async onCapabilityOnoff(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: onoff value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        if (value) {
-            await this.powerOn(device);
-        } else {
+    // this method is called when Homey requests one or more light changes
+    async onCapabilitiesSet(values) {
+        this.log('Capabilities called: ' + JSON.stringify(values));
+        const device = this.getSettings().settingIPAddress;
+        const { onoff, dim, light_hue: hue, light_saturation: saturation, light_temperature: temperature } = values;
+
+        // Off wins over any brightness or color stored in the same scene.
+        if (onoff === false) {
             await this.powerOff(device);
+            // Homey still stores the requested mode, so let the next poll publish the real one.
+            if (values.light_mode !== undefined) this.reportedMode = undefined;
+            return;
         }
-        // Then, emit a callback ( err, result )
-        return true;
-    }
 
-    async onCapabilityDim(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: dim value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        // name: 'brightness', type: 'num', max: 100, min: 5, step: 1
-        var dimLevel = Math.round((value * 100));
-        if (dimLevel >= 100) {
-            dimLevel = 100;
+        const percent = value => Math.max(0, Math.min(100, Math.round(value * 100)));
+        const state = {};
+        const applied = {};
+        let selectedMode = values.light_mode;
+        if (selectedMode === undefined) {
+            if (hue !== undefined || saturation !== undefined) selectedMode = mode.color;
+            else if (temperature !== undefined) selectedMode = mode.temperature;
         }
-        if (dimLevel <= 5) {
-            dimLevel = 5;
+
+        // LB120 and KL120 have a light mode but cannot show colors.
+        const hasColor = this.hasCapability('light_hue');
+        if (!hasColor && temperature !== undefined) selectedMode = mode.temperature;
+        // A scene can hold values of both modes. Only those of the selected mode apply.
+        if (selectedMode === mode.temperature && temperature !== undefined) {
+            const kelvin = Math.round((1 - temperature) * (kelvinHigh - kelvinLow) + kelvinLow);
+            state.color_temp = Math.max(kelvinLow, Math.min(kelvinHigh, kelvin));
+            applied.light_temperature = temperature;
+        } else if (selectedMode === mode.color) {
+            if (hue !== undefined) {
+                state.hue = Math.max(0, Math.min(360, Math.round(hue * 360)));
+                applied.light_hue = hue;
+            }
+            if (saturation !== undefined) {
+                state.saturation = percent(saturation);
+                applied.light_saturation = saturation;
+            }
+            // Saturation alone does not switch a white bulb to color, unless color mode is requested.
+            if (hue !== undefined || (hasColor && saturation !== undefined && values.light_mode !== undefined)) state.color_temp = 0;
         }
-        this.log('Setting brightness ' + device + ' to ' + dimLevel);
+
+        if (dim !== undefined) {
+            // Zero selects the minimum level and leaves the bulb's on/off state alone.
+            state.brightness = Math.max(5, percent(dim));
+            if (dim > 0) applied.dim = state.brightness / 100;
+        }
         // Homey shows 0% while the bulb is off, so raising the level also turns it on.
-        // Zero keeps selecting the minimum level and leaves the bulb's on/off state alone.
-        await this.dim(device, dimLevel, value > 0);
-        if (value > 0) {
-            await this.setCapabilityValue('onoff', true).catch(this.error);
-            await this.setCapabilityValue('dim', dimLevel / 100).catch(this.error);
+        // Selecting a mode turns the bulb on as well.
+        if (onoff === true || dim > 0 || values.light_mode !== undefined) {
+            state.on_off = 1;
+            applied.onoff = true;
         }
-        // Then, emit a callback ( err, result )
-        return (null, value);
+
+        if (state.color_temp === undefined && values.light_mode !== undefined) applied.light_mode = values.light_mode;
+        // Without other changes, powerOn keeps its slower fade.
+        if (Object.keys(state).join() === 'on_off') await this.powerOn(device);
+        else await this.setLight(device, state);
+
+        for (const [capability, value] of Object.entries(applied)) {
+            await this.setCapabilityValue(capability, value).catch(this.error);
+        }
+        if (state.color_temp !== undefined) {
+            const newMode = state.color_temp === 0 ? mode.color : mode.temperature;
+            await this.publishLightMode(newMode);
+            // Homey stores the requested mode afterwards, so let the next poll correct a different one.
+            if (values.light_mode !== undefined && values.light_mode !== newMode) this.reportedMode = undefined;
+        }
     }
 
-    async onCapabilityHue(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: hue value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        // name: 'hue', type: 'num', max: 360, min: 0, step: 1
-        // FIXME: minimum is 3.6 instead of 0
-        var hueLevel = Math.round((value) * 360);
-        if (hueLevel >= 360) {
-            hueLevel = 360;
-        }
-        if (hueLevel <= 0) {
-            hueLevel = 0;
-        }
-        this.log('Setting hue level of ' + device + ' to ' + hueLevel);
-        await this.set_hue(device, hueLevel);
-        this.setCapabilityValue('light_hue', value)
-            .catch(this.error);
-        // Then, emit a callback ( err, result )
-        return (null, value);
-    }
-
-    async onCapabilitySaturation(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: saturation value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        // name: 'saturation', type: 'num', max: 100, min: 0, step: 1
-        var saturationLevel = Math.round((value * 100));
-        if (saturationLevel >= 100) {
-            saturationLevel = 100;
-        }
-        if (saturationLevel <= 0) {
-            saturationLevel = 0;
-        }
-        this.log('Setting light saturation of ' + device + ' to ' + saturationLevel);
-        await this.set_saturation(device, saturationLevel);
-        this.setCapabilityValue('light_saturation', value)
-            .catch(this.error);
-        // Then, emit a callback ( err, result )
-        return (null, value);
-    }
-
-    async onCapabilityTemperature(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: light temperature value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        // name: 'color_temp', type: 'num', max: kelvinHigh, min: kelvinLow, step: 1
-        if (value == 0) {
-            var tempLevel = value;
-        } else {
-            var tempLevel = Math.round(((1 - value) * (kelvinHigh - kelvinLow) + kelvinLow));
-            if (tempLevel >= kelvinHigh) {
-                tempLevel = kelvinHigh;
+    // The mode the bulb is actually in, as confirmed by a command or a poll.
+    async publishLightMode(value) {
+        if (this.hasCapability('light_mode') && this.getCapabilityValue('light_mode') !== value) {
+            try {
+                await this.setCapabilityValue('light_mode', value);
+                this.log('Light_mode changed: ' + value);
+            } catch (err) {
+                this.log('Unable to publish light mode: ', err.message);
+                return; // The next poll tries again.
             }
-            if (tempLevel <= kelvinLow) {
-                tempLevel = kelvinLow;
-            }
-            this.log('Setting light temperature of ' + device + ' to ' + tempLevel);
-            await this.color_temp(device, tempLevel);
-            this.setCapabilityValue('light_temperature', value)
-                .catch(this.error);
-            // Then, emit a callback ( err, result )
-            return (null, value);
         }
-    }
-
-    async onCapabilityMode(value, opts, callback) {
-        // ... set value to real device
-        this.log("Capability called: mode value: ", value);
-        let settings = this.getSettings();
-        let device = settings["settingIPAddress"];
-        this.log('Setting light mode of ' + device + ' to ' + value);
-        //   Someone touched one of the 'mode' icons: turn on device
-        await this.powerOn(device);
-        this.setCapabilityValue('light_mode', value)
-            .catch(this.error);
-        // Then, emit a callback ( err, result )
-        return (null, value);
+        this.reportedMode = value;
     }
 
 async onSettings({ oldSettings, newSettings, changedKeys }) {
@@ -329,57 +291,16 @@ async reinitializeConnection(ipAddress) {
         }
     }
 
-    async dim(device, dimLevel, turnOn = false) {
+    async setLight(device, state) {
         try {
             const sysInfo = await client.getSysInfo(device);
             this.bulb = client.getBulb({ host: device, sysInfo: sysInfo });
-            options = { "transition_period": 30, "brightness": dimLevel };
-            if (turnOn) options.on_off = 1;
-            await this.bulb.lighting.setLightState(options);
+            await this.bulb.lighting.setLightState({ "transition_period": 30, ...state });
         } catch (err) {
-            this.log('Error in dim method: ', err.message);
+            this.log('Error in setLight method: ', err.message);
             throw err;
         }
     }
-
-    async color_temp(device, tempLevel) {
-        try {
-            const sysInfo = await client.getSysInfo(device);
-            this.bulb = client.getBulb({ host: device, sysInfo: sysInfo });
-            options = { "transition_period": 30, "color_temp": tempLevel };
-            await this.bulb.lighting.setLightState(options);
-        } catch (err) {
-            this.log('Error in color_temp method: ', err.message);
-            throw err;
-        }
-    }
-
-
-    async set_hue(device, hueLevel) {
-        try {
-            const sysInfo = await client.getSysInfo(device);
-            this.bulb = client.getBulb({ host: device, sysInfo: sysInfo });
-            options = { "transition_period": 30, "hue": hueLevel, "color_temp": 0 };
-            await this.bulb.lighting.setLightState(options);
-        } catch (err) {
-            this.log('Error in set_hue method: ', err.message);
-            throw err;
-        }
-    }
-
-
-    async set_saturation(device, saturationLevel) {
-        try {
-            const sysInfo = await client.getSysInfo(device);
-            this.bulb = client.getBulb({ host: device, sysInfo: sysInfo });
-            options = { "transition_period": 30, "saturation": saturationLevel };
-            await this.bulb.lighting.setLightState(options);
-        } catch (err) {
-            this.log('Error in set_saturation method: ', err.message);
-            throw err;
-        }
-    }
-
 
     getPower(device) {
         this.bulb = client.getBulb({
@@ -476,7 +397,6 @@ async reinitializeConnection(ipAddress) {
             this.oldHue = this.getCapabilityValue('light_hue');
             this.oldSaturation = this.getCapabilityValue('light_saturation');
             this.oldBrightness = this.getCapabilityValue('dim');
-            this.oldMode = mode[this.getCapabilityValue('light_mode')];
             this.oldBulbState = this.getCapabilityValue('onoff') === true ? 1 : 0;
 
             await this.bulb.lighting.getLightState().then((bulbState) => {
@@ -552,8 +472,11 @@ async reinitializeConnection(ipAddress) {
                         recovery.logChanged('brightnessAvailable', false, 'Brightness data not available.');
                     }
 
-                    if (this.oldMode != this.getCapabilityValue('light_mode')) {
-                        this.log('Light_mode changed: ' + this.getCapabilityValue('light_mode'));
+                    // Publish on the first poll after a start and when the bulb itself changes mode,
+                    // so a mode selected in Homey is not undone by every poll.
+                    if (Number.isFinite(bulbState.color_temp)) {
+                        const reportedMode = bulbState.color_temp === 0 ? mode.color : mode.temperature;
+                        if (this.reportedMode !== reportedMode) void this.publishLightMode(reportedMode);
                     }
 
                 } else if (bulbState.on_off === 0 && this.oldBrightness !== 0) {
